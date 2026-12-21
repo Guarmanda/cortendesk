@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesConsole;
 use App\Livewire\Concerns\UsesConnectionAddressBook;
+use App\Livewire\Concerns\EditsConnectionNotes;
 use App\Models\AuditConnection;
 use App\Models\Device;
 use App\Support\Csv;
@@ -25,7 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ConnectionReport extends Component
 {
-    use AuthorizesConsole, UsesConnectionAddressBook, WithPagination;
+    use AuthorizesConsole, UsesConnectionAddressBook, EditsConnectionNotes, WithPagination;
 
     protected string $paginationTheme = 'bootstrap';
 
@@ -101,7 +102,7 @@ class ConnectionReport extends Component
     }
 
     /** Sessions that overlap the period, to visible targets, from the filtered sources. */
-    private function query(): Builder
+    protected function query(): Builder
     {
         [$start, $end] = $this->bounds();
         $q = AuditConnection::query()
@@ -115,6 +116,11 @@ class ConnectionReport extends Component
         }
 
         return $q;
+    }
+
+    protected function findConnectionNoteRow(int $id): AuditConnection
+    {
+        return $this->query()->findOrFail($id);
     }
 
     /** Seconds of a completed session inside the period; 0 while it is open. */
@@ -292,7 +298,11 @@ class ConnectionReport extends Component
         }
 
         return view('livewire.connection-report', $data + [
+<<<<<<< HEAD
             'addressBooks' => $this->connectionAddressBooks(),
+=======
+            'canEditConnectionNotes' => $this->consoleAllows('audit', 'rw'),
+>>>>>>> 4d0db0a (edit note in connexion logs)
         ]);
     }
 }

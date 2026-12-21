@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesConsole;
 use App\Livewire\Concerns\UsesConnectionAddressBook;
+use App\Livewire\Concerns\EditsConnectionNotes;
 use App\Models\AuditConnection;
 use App\Models\Device;
 use App\Support\Csv;
@@ -15,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ConnectionLog extends Component
 {
-    use AuthorizesConsole, UsesConnectionAddressBook, WithPagination;
+    use AuthorizesConsole, UsesConnectionAddressBook, EditsConnectionNotes, WithPagination;
 
     protected string $paginationTheme = 'bootstrap';
 
@@ -104,6 +105,11 @@ class ConnectionLog extends Component
             ->orderByDesc('id');
     }
 
+    protected function findConnectionNoteRow(int $id): AuditConnection
+    {
+        return $this->query()->findOrFail($id);
+    }
+
     public function export(): StreamedResponse
     {
         $rows = $this->query()->with(['noteUser', 'relaySession'])->limit(10000)->get();
@@ -156,9 +162,10 @@ class ConnectionLog extends Component
         );
 
         return view('livewire.connection-log', [
-            'connections' => $connections,
             'addressBooks' => $this->connectionAddressBooks(),
             'addressBookEntries' => $bookEntries,
+            'connections' => $this->query()->with(['controlledDevice' => fn ($q) => $q->visibleTo(auth()->user())->select('rustdesk_id', 'alias')])->with(['noteUser', 'relaySession'])->paginate($this->perPage),
+            'canEditConnectionNotes' => $this->consoleAllows('audit', 'rw'),
         ]);
     }
 }

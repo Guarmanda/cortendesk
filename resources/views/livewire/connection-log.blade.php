@@ -109,6 +109,13 @@
                             @else
                                 <span class="text-muted">—</span>
                             @endif
+                            @if ($canEditConnectionNotes)
+                                <button type="button" class="btn btn-link btn-sm px-0 rd-cell-sub"
+                                        wire:click="openConnectionNote({{ $conn->id }})"
+                                        title="{{ __('logs.edit_connection_note') }}">
+                                    <i class="ri-pencil-line"></i> {{ __('common.edit') }}
+                                </button>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -166,6 +173,13 @@
                         {{-- One line: .rd-conn-note-full keeps newlines, so template whitespace would show. --}}
                         <div class="rd-mini-sub rd-conn-note-full"><i class="ri-sticky-note-line"></i> {{ $conn->note }}@if ($conn->noteUser) · {{ $conn->noteUser->username }}@endif</div>
                     @endif
+                    @if ($canEditConnectionNotes)
+                        <button type="button" class="btn btn-link btn-sm px-0"
+                                wire:click="openConnectionNote({{ $conn->id }})"
+                                title="{{ __('logs.edit_connection_note') }}">
+                            <i class="ri-pencil-line"></i> {{ __('common.edit') }}
+                        </button>
+                    @endif
                 </div>
             @empty
                 <div class="rd-empty">
@@ -182,4 +196,31 @@
             {{ $connections->links() }}
         </div>
     </div>
+
+    @if ($editingConnectionNoteId)
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="connection-note-title"
+             style="background: rgba(0,0,0,.6);" wire:keydown.escape="closeConnectionNote">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form wire:submit="saveConnectionNote">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="connection-note-title">{{ __('logs.edit_connection_note') }}</h5>
+                            <button type="button" class="btn-close" wire:click="closeConnectionNote" aria-label="{{ __('common.close') }}"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label class="form-label" for="connection-note">{{ __('logs.connection_note') }}</label>
+                            <textarea id="connection-note" rows="5" maxlength="{{ \App\Models\AuditConnection::NOTE_MAX_LENGTH }}"
+                                      class="form-control @error('connectionNote') is-invalid @enderror"
+                                      wire:model="connectionNote"></textarea>
+                            @error('connectionNote') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" wire:click="closeConnectionNote">{{ __('common.cancel') }}</button>
+                            <button type="submit" class="btn btn-primary">{{ __('common.save') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

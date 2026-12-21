@@ -12,6 +12,7 @@ use App\Models\ApiToken;
 use App\Models\AuditConnection;
 use App\Models\ClientToken;
 use App\Models\Device;
+use App\Models\Role;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -170,6 +171,44 @@ it('shows the note in the connection log, its search and its CSV export', functi
     $csv = ob_get_clean();
 
     expect($csv)->toContain('Note,"Note By"')->toContain('"Installed updates",tech2');
+});
+
+it('edits a connection note from the connection log with the audit rw permission', function () {
+    $row = openNoteSession();
+    $admin = User::factory()->admin()->create();
+
+    Livewire::actingAs($admin)
+        ->test(ConnectionLog::class)
+        ->call('openConnectionNote', $row->id)
+        ->assertSet('editingConnectionNoteId', $row->id)
+        ->set('connectionNote', "  Replaced in the logs  ")
+        ->call('saveConnectionNote')
+        ->assertSet('editingConnectionNoteId', null);
+
+    expect($row->refresh()->note)->toBe('Replaced in the logs')
+        ->and($row->note_user_id)->toBe($admin->id)
+        ->and($row->noted_at)->not->toBeNull();
+
+    Livewire::actingAs($admin)
+        ->test(ConnectionLog::class)
+        ->call('openConnectionNote', $row->id)
+        ->set('connectionNote', '')
+        ->call('saveConnectionNote');
+
+    expect($row->refresh()->note)->toBeNull();
+});
+
+it('refuses connection note editing without audit rw', function () {
+    $row = openNoteSession();
+    $role = Role::create(['name' => 'Audit reader', 'permissions' => Role::normalizePermissions(['audit' => 'r'])]);
+    $reader = User::factory()->create(['role_id' => $role->id]);
+
+    Livewire::actingAs($reader)
+        ->test(ConnectionLog::class)
+        ->call('openConnectionNote', $row->id)
+        ->assertForbidden();
+
+    expect($row->refresh()->note)->toBeNull();
 });
 
 it('shows the note on the device page', function () {

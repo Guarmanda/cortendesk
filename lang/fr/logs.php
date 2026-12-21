@@ -26,6 +26,8 @@ return [
     'from_date' => 'Date de début',
     'from_peer' => 'depuis :peer',
     'login_log' => 'Journal des ouvertures de session',
+    'edit_connection_note' => 'Modifier la note de connexion',
+    'connection_note' => 'Note de connexion',
     'mobile' => 'Mobile',
     'no_alarms_match_your_filters' => 'Aucune alarme ne correspond à vos filtres.',
     'no_audit_entries_match_your' => 'Aucune entrée d’audit ne correspond à vos filtres.',
