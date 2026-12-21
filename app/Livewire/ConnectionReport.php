@@ -298,11 +298,8 @@ class ConnectionReport extends Component
         }
 
         return view('livewire.connection-report', $data + [
-<<<<<<< HEAD
             'addressBooks' => $this->connectionAddressBooks(),
-=======
             'canEditConnectionNotes' => $this->consoleAllows('audit', 'rw'),
->>>>>>> 4d0db0a (edit note in connexion logs)
         ]);
     }
 }
