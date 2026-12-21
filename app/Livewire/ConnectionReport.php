@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesConsole;
-use App\Livewire\Concerns\UsesConnectionAddressBook;
 use App\Livewire\Concerns\EditsConnectionNotes;
 use App\Models\AuditConnection;
 use App\Models\Device;
@@ -298,11 +297,8 @@ class ConnectionReport extends Component
         }
 
         return view('livewire.connection-report', $data + [
-<<<<<<< HEAD
             'addressBooks' => $this->connectionAddressBooks(),
-=======
             'canEditConnectionNotes' => $this->consoleAllows('audit', 'rw'),
->>>>>>> 4d0db0a (edit note in connexion logs)
         ]);
     }
 }
