@@ -26,6 +26,8 @@ return [
     'from_date' => 'From date',
     'from_peer' => 'from :peer',
     'login_log' => 'Login Log',
+    'edit_connection_note' => 'Edit connection note',
+    'connection_note' => 'Connection note',
     'mobile' => 'Mobile',
     'no_alarms_match_your_filters' => 'No alarms match your filters.',
     'no_audit_entries_match_your' => 'No audit entries match your filters.',

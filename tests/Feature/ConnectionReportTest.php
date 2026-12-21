@@ -107,6 +107,19 @@ it('rejects a period that ends before it starts', function () {
     connectionReport($this->admin)->set('dateTo', '2026-10-01')->assertHasErrors('dateTo');
 });
 
+it('edits a connection note from the connection report', function () {
+    $row = AuditConnection::query()->first();
+    $component = connectionReport($this->admin)
+        ->call('openConnectionNote', $row->id)
+        ->assertSet('editingConnectionNoteId', $row->id)
+        ->set('connectionNote', 'Edited from report')
+        ->call('saveConnectionNote')
+        ->assertSet('editingConnectionNoteId', null);
+
+    expect($row->refresh()->note)->toBe('Edited from report')
+        ->and($row->note_user_id)->toBe($this->admin->id);
+});
+
 it('exports the sessions as CSV', function () {
     $r = connectionReport($this->admin)->call('export')->assertFileDownloaded('connection-report.csv');
     $csv = base64_decode($r->effects['download']['content']);
