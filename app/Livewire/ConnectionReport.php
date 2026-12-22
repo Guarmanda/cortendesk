@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesConsole;
 use App\Livewire\Concerns\EditsConnectionNotes;
+use App\Livewire\Concerns\ManagesConnectionSelection;
 use App\Models\AuditConnection;
 use App\Models\Device;
 use App\Support\Csv;
@@ -25,7 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ConnectionReport extends Component
 {
-    use AuthorizesConsole, UsesConnectionAddressBook, EditsConnectionNotes, WithPagination;
+    use AuthorizesConsole, UsesConnectionAddressBook, EditsConnectionNotes, ManagesConnectionSelection, WithPagination;
 
     protected string $paginationTheme = 'bootstrap';
 
@@ -125,9 +126,7 @@ class ConnectionReport extends Component
     /** Seconds of a completed session inside the period; 0 while it is open. */
     public static function secondsIn(AuditConnection $row, CarbonImmutable $start, CarbonImmutable $end): int
     {
-        return $row->closed_at
-            ? max(0, min($end->timestamp, $row->closed_at->timestamp) - max($start->timestamp, $row->created_at->timestamp))
-            : 0;
+        return $row->effectiveSecondsIn($start, $end);
     }
 
     public function export(): StreamedResponse
@@ -176,7 +175,7 @@ class ConnectionReport extends Component
             ->keyBy('rustdesk_id');
         $total = $active = $count = 0;
         $intervals = $breakdown = $operators = [];
-        $rows = $this->query()->select(['id', 'rustdesk_id', 'from_peer', 'created_at', 'closed_at']);
+        $rows = $this->query()->select(['id', 'rustdesk_id', 'from_peer', 'created_at', 'closed_at', 'merged_intervals', 'merged_log_ids']);
         foreach ($rows->lazyById(1000) as $row) {
             $count++;
             if (! $row->closed_at) {

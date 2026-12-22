@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-#[Fillable(['action', 'conn_id', 'rustdesk_id', 'from_peer', 'from_name', 'ip', 'session_id', 'conn_type', 'path', 'uuid', 'closed_at', 'guid', 'note', 'note_user_id', 'noted_at'])]
+#[Fillable(['action', 'conn_id', 'rustdesk_id', 'from_peer', 'from_name', 'ip', 'session_id', 'conn_type', 'path', 'uuid', 'closed_at', 'guid', 'note', 'note_user_id', 'noted_at', 'merged_intervals', 'merged_log_ids'])]
 class AuditConnection extends Model
 {
     /** Current target identity; missing or deleted devices leave the audit ID intact. */
@@ -287,6 +287,48 @@ class AuditConnection extends Model
             'disconnect_sent_at' => 'datetime',
             'note_user_id' => 'integer',
             'noted_at' => 'datetime',
+            'merged_intervals' => 'array',
+            'merged_log_ids' => 'array',
         ];
+    }
+
+    /**
+     * Effective intervals for a manually merged session. A normal session is
+     * represented by its own created_at/closed_at pair. Open sessions do not
+     * contribute elapsed time until they close.
+     */
+    public function effectiveIntervals(): array
+    {
+        if (is_array($this->merged_intervals) && $this->merged_intervals !== []) {
+            return array_values(array_filter(
+                $this->merged_intervals,
+                fn ($interval) => is_array($interval)
+                    && count($interval) === 2
+                    && is_numeric($interval[0])
+                    && is_numeric($interval[1])
+                    && (int) $interval[1] >= (int) $interval[0],
+            ));
+        }
+
+        if (! $this->closed_at || ! $this->created_at) {
+            return [];
+        }
+
+        return [[
+            $this->created_at->timestamp,
+            $this->closed_at->timestamp,
+        ]];
+    }
+
+    public function effectiveSecondsIn(?\Carbon\CarbonImmutable $start = null, ?\Carbon\CarbonImmutable $end = null): int
+    {
+        $total = 0;
+        foreach ($this->effectiveIntervals() as [$intervalStart, $intervalEnd]) {
+            $left = $start ? max((int) $intervalStart, $start->timestamp) : (int) $intervalStart;
+            $right = $end ? min((int) $intervalEnd, $end->timestamp) : (int) $intervalEnd;
+            $total += max(0, $right - $left);
+        }
+
+        return $total;
     }
 }

@@ -32,18 +32,34 @@
                 <option value="100">100</option>
             </select>
             <div class="rd-toolbar-actions">
+                @if ($canEditConnectionNotes)
+                    <button type="button" class="btn btn-outline-light" wire:click="openConnectionMergePreview"
+                            @disabled(count($selectedConnectionIds) < 2)>
+                        <i class="ri-node-tree me-1"></i>{{ __('logs.merge_selected') }}
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" wire:click="openConnectionDeleteConfirmation"
+                            @disabled(count($selectedConnectionIds) === 0)>
+                        <i class="ri-delete-bin-line me-1"></i>{{ __('common.delete') }}
+                    </button>
+                @endif
                 <button type="button" class="btn btn-outline-light" wire:click="resetFilters">{{ __('common.reset') }}</button>
                 <button type="button" class="btn btn-primary" wire:click="export">
                     <i class="ri-download-2-line"></i>{{ __('common.export_csv') }}
                 </button>
             </div>
         </div>
+        @error('connection_selection') <div class="alert alert-danger mx-3 mb-3">{{ $message }}</div> @enderror
 
         {{-- Desktop table (md and up) --}}
         <div class="table-responsive d-none d-md-block">
             <table class="table table-hover table-centered mb-0">
                 <thead>
                 <tr>
+                    <th class="text-center" style="width:42px;">
+                        <input type="checkbox" class="form-check-input" aria-label="{{ __('logs.select_all_connections') }}"
+                               @checked(count($connections) > 0 && count(array_intersect($selectedConnectionIds, $connections->pluck('id')->map(fn ($id) => (int) $id)->all())) === count($connections))
+                               wire:click="toggleConnectionPage([{{ $connections->pluck('id')->join(',') }}])">
+                    </th>
                     <th>{{ __('logs.when') }}</th>
                     <th>{{ __('logs.controlled_device') }}</th>
                     <th>{{ __('common.from') }}</th>
@@ -57,6 +73,13 @@
                 <tbody>
                 @forelse ($connections as $conn)
                     <tr wire:key="c{{ $conn->id }}">
+                        <td class="text-center">
+                            @if ($canEditConnectionNotes)
+                                <input type="checkbox" class="form-check-input" value="{{ $conn->id }}"
+                                       wire:model.live="selectedConnectionIds"
+                                       aria-label="{{ __('logs.select_connection') }}">
+                            @endif
+                        </td>
                         <td>
                             <span title="{{ $conn->created_at }}">{{ $conn->created_at?->diffForHumans() }}</span>
                         </td>
@@ -94,7 +117,7 @@
                         <td>
                             @if ($conn->closed_at)
                                 <span title="{{ __('logs.closed_time', ['time' => $conn->closed_at]) }}">
-                                    {{ $conn->closed_at->shortAbsoluteDiffForHumans($conn->created_at, 2) }}
+                                    {{ \App\Support\SessionTime::format($conn->effectiveSecondsIn()) }}
                                 </span>
                             @else
                                 <span class="badge bg-success-subtle text-success"><i class="rd-dot"></i>{{ __('common.active') }}</span>
@@ -120,7 +143,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="rd-empty-cell">
+                        <td colspan="9" class="rd-empty-cell">
                             <div class="rd-empty">
                                 <div class="rd-empty-icon"><i class="ri-remote-control-line"></i></div>
                                 <p class="rd-empty-title">{{ __('logs.no_connections_match_your_filters') }}</p>
@@ -138,6 +161,13 @@
         <div class="d-md-none rd-cardlist">
             @forelse ($connections as $conn)
                 <div class="rd-mini" wire:key="mc{{ $conn->id }}">
+                    @if ($canEditConnectionNotes)
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input" id="mc-{{ $conn->id }}" value="{{ $conn->id }}"
+                                   wire:model.live="selectedConnectionIds">
+                            <label class="form-check-label" for="mc-{{ $conn->id }}">{{ __('logs.select_connection') }}</label>
+                        </div>
+                    @endif
                     <div class="rd-mini-head">
                         <div class="min-width-0">
                             <span class="rd-mini-title">{{ $conn->rustdesk_id }}</span>
@@ -219,6 +249,63 @@
                             <button type="submit" class="btn btn-primary">{{ __('common.save') }}</button>
                         </div>
                     </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($mergePreviewOpen)
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="merge-connections-title"
+             style="background: rgba(0,0,0,.6);" wire:keydown.escape="clearConnectionSelection">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="merge-connections-title">{{ __('logs.preview_merge') }}</h5>
+                        <button type="button" class="btn-close" wire:click="clearConnectionSelection" aria-label="{{ __('common.close') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        @foreach ($mergePreview as $preview)
+                            <div class="alert alert-secondary">
+                                <div><strong>{{ __('logs.controlled_device') }}:</strong> {{ $preview['rustdesk_id'] }}</div>
+                                <div><strong>{{ __('logs.from_peer', ['peer' => $preview['from_peer']]) }}</strong></div>
+                                <div>{{ $preview['count'] }} {{ __('logs.selected_sessions') }}</div>
+                                <div>{{ __('logs.merge_from') }} {{ $preview['start'] }} {{ __('logs.merge_to') }} {{ $preview['end'] ?? __('common.active') }}</div>
+                                <div><strong>{{ __('logs.effective_duration') }}:</strong> {{ \App\Support\SessionTime::format($preview['seconds']) }}</div>
+                            </div>
+                        @endforeach
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="include-merge-pauses"
+                                   wire:model.live="includeMergePauses">
+                            <label class="form-check-label" for="include-merge-pauses">{{ __('logs.include_merge_pauses') }}</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" wire:click="clearConnectionSelection">{{ __('common.cancel') }}</button>
+                        <button type="button" class="btn btn-primary" wire:click="confirmConnectionMerge">
+                            <i class="ri-node-tree me-1"></i>{{ __('logs.merge_confirm') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($deleteConnectionsConfirmOpen)
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="delete-connections-title"
+             style="background: rgba(0,0,0,.6);" wire:keydown.escape="closeConnectionDeleteConfirmation">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="delete-connections-title">{{ __('logs.delete_selected_connections') }}</h5>
+                        <button type="button" class="btn-close" wire:click="closeConnectionDeleteConfirmation" aria-label="{{ __('common.close') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        {{ __('logs.delete_selected_connections_confirm', ['count' => count($selectedConnectionIds)]) }}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" wire:click="closeConnectionDeleteConfirmation">{{ __('common.cancel') }}</button>
+                        <button type="button" class="btn btn-danger" wire:click="deleteSelectedConnections">{{ __('common.delete') }}</button>
+                    </div>
                 </div>
             </div>
         </div>

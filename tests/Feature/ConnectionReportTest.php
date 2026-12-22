@@ -123,6 +123,65 @@ it('edits a connection note from the connection report', function () {
         ->and($row->note_user_id)->toBe($this->admin->id);
 });
 
+it('previews and merges only matching target and source devices', function () {
+    $rows = AuditConnection::query()->where('rustdesk_id', 'target')->where('from_peer', 'source1')->orderBy('id')->take(2)->get();
+    expect($rows)->toHaveCount(2);
+
+    $component = connectionReport($this->admin, [
+        'selectedConnectionIds' => $rows->pluck('id')->all(),
+    ]);
+
+    $component->call('openConnectionMergePreview')
+        ->assertSet('mergePreviewOpen', true)
+        ->assertSet('includeMergePauses', false);
+
+    $component->call('confirmConnectionMerge');
+    expect(AuditConnection::query()->whereKey($rows->pluck('id'))->count())->toBe(1);
+
+    $keeper = AuditConnection::query()->whereKey($rows->first()->id)->first();
+    expect($keeper->merged_log_ids)->toContain($rows->first()->id)
+        ->and($keeper->merged_intervals)->not->toBeEmpty();
+});
+
+it('includes a pause in merged preview when requested', function () {
+    $rows = AuditConnection::query()->where('rustdesk_id', 'target')->where('from_peer', 'source1')->orderBy('id')->take(2)->get();
+    $component = connectionReport($this->admin, [
+        'selectedConnectionIds' => $rows->pluck('id')->all(),
+        'includeMergePauses' => true,
+    ]);
+
+    $component->call('openConnectionMergePreview')
+        ->assertSet('mergePreviewOpen', true)
+        ->assertSet('includeMergePauses', true);
+});
+
+it('refuses to merge connections from different devices', function () {
+    $rows = AuditConnection::query()->orderBy('id')->take(2)->get();
+    $different = $rows->last()->replicate();
+    $different->from_peer = 'another-source';
+    $different->save();
+
+    connectionReport($this->admin, [
+        'selectedConnectionIds' => [$rows->first()->id, $different->id],
+    ])
+        ->call('openConnectionMergePreview')
+        ->assertHasErrors('connection_selection');
+});
+
+it('requires confirmation and deletes selected connection logs', function () {
+    $rows = AuditConnection::query()->orderBy('id')->take(2)->get();
+    $component = connectionReport($this->admin, [
+        'selectedConnectionIds' => $rows->pluck('id')->all(),
+    ]);
+
+    $component->call('openConnectionDeleteConfirmation')
+        ->assertSet('deleteConnectionsConfirmOpen', true)
+        ->call('deleteSelectedConnections')
+        ->assertSet('deleteConnectionsConfirmOpen', false);
+
+    expect(AuditConnection::query()->whereKey($rows->pluck('id'))->count())->toBe(0);
+});
+
 it('exports the sessions as CSV', function () {
     $book = AddressBook::create(['name' => 'Support', 'owner_user_id' => $this->admin->id, 'is_personal' => false]);
     $tag = $book->tags()->create(['name' => 'Production', 'color' => 0xFF2563EB]);
