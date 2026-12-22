@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\AuthorizesConsole;
-use App\Livewire\Concerns\UsesConnectionAddressBook;
 use App\Livewire\Concerns\EditsConnectionNotes;
 use App\Models\AuditConnection;
 use App\Models\Device;
